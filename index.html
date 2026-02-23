@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Lodi ng Probability: Ang Retro Quest</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
+        :root {
+            --bg-color: #111;
+            --panel-bg: #222;
+            --text-color: #fff;
+            --primary: #4caf50;
+            --danger: #f44336;
+            --accent: #ffeb3b;
+            --border: 4px solid #fff;
+        }
+
+        body {
+            font-family: 'Press Start 2P', 'Courier New', monospace;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            user-select: none;
+            touch-action: manipulation;
+            text-align: center;
+        }
+
+        .scanlines {
+            background: linear-gradient(to bottom, rgba(255,255,255,0), rgba(255,255,255,0) 50%, rgba(0,0,0,0.2) 50%, rgba(0,0,0,0.2));
+            background-size: 100% 4px;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            pointer-events: none;
+            z-index: 1000;
+        }
+
+        #game-container {
+            width: 100%;
+            max-width: 700px;
+            padding: 20px;
+            box-sizing: border-box;
+            position: relative;
+            z-index: 10;
+        }
+
+        /* Screens */
+        .screen { display: none; }
+        .screen.active { display: block; }
+
+        h1 {
+            color: var(--accent);
+            font-size: 24px;
+            line-height: 1.5;
+            text-shadow: 3px 3px 0px #000;
+        }
+
+        p {
+            font-size: 12px;
+            line-height: 1.8;
+            margin-bottom: 20px;
+        }
+
+        .stats-bar {
+            display: flex;
+            justify-content: space-between;
+            background: #000;
+            border: var(--border);
+            padding: 10px;
+            margin-bottom: 15px;
+            font-size: 12px;
+            color: var(--accent);
+        }
+
+        .main-panel {
+            background: var(--panel-bg);
+            border: var(--border);
+            padding: 20px;
+            margin-bottom: 15px;
+            position: relative;
+        }
+
+        .enemy-sprite {
+            font-size: 80px;
+            margin: 10px 0;
+            display: inline-block;
+            transition: transform 0.1s;
+        }
+
+        .dialogue-box {
+            background: #000;
+            border: 2px solid var(--accent);
+            padding: 15px;
+            font-size: 11px;
+            text-align: left;
+            min-height: 80px;
+            margin-bottom: 15px;
+        }
+
+        .choices-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        @media (max-width: 500px) {
+            .choices-grid { grid-template-columns: 1fr; }
+            h1 { font-size: 18px; }
+            .enemy-sprite { font-size: 60px; }
+        }
+
+        .btn {
+            background: #000;
+            color: var(--text-color);
+            border: 2px solid #fff;
+            padding: 15px;
+            font-family: 'Press Start 2P', monospace;
+            font-size: 10px;
+            cursor: pointer;
+            text-transform: uppercase;
+            transition: all 0.1s;
+        }
+
+        .btn:hover, .btn:active {
+            background: var(--text-color);
+            color: #000;
+        }
+
+        .btn-large {
+            font-size: 14px;
+            padding: 20px;
+            width: 100%;
+            background: var(--primary);
+            border-color: #fff;
+            margin-top: 10px;
+        }
+
+        .btn-large:hover, .btn-large:active {
+            background: #fff;
+            color: var(--primary);
+        }
+
+        /* Animations */
+        .shake { animation: shake 0.3s cubic-bezier(.36,.07,.19,.97) both; }
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-5px, 0, 0); }
+            20%, 80% { transform: translate3d(5px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-10px, 0, 0); }
+            40%, 60% { transform: translate3d(10px, 0, 0); }
+        }
+
+        .flash-green { animation: flashG 0.5s; }
+        @keyframes flashG { 0% { background-color: var(--primary); } 100% { background-color: var(--panel-bg); } }
+
+        .flash-red { animation: flashR 0.5s; }
+        @keyframes flashR { 0% { background-color: var(--danger); } 100% { background-color: var(--panel-bg); } }
+
+        .modal {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.9);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            box-sizing: border-box;
+            z-index: 20;
+        }
+
+        .modal-content {
+            border: var(--border);
+            background: #111;
+            padding: 20px;
+            width: 100%;
+            text-align: left;
+        }
+        
+        .modal-title { color: var(--accent); margin-bottom: 15px; font-size: 14px;}
+        .modal-desc { font-size: 10px; line-height: 1.5; margin-bottom: 20px;}
+        
+    </style>
+</head>
+<body>
+
+    <div class="scanlines"></div>
+
+    <div id="game-container">
+        
+        <!-- START SCREEN -->
+        <div id="start-screen" class="screen active">
+            <h1>LODI NG PROBABILITY:<br>Ang Retro Quest</h1>
+            <div class="enemy-sprite">🕹️</div>
+            <p>Grade 8 ka na, lods! Pero bago ka maka-uwi at makapag-ML, kailangan mo munang talunin ang mga Math Monsters ng Brgy. Math-Talino!</p>
+            <p style="color:var(--accent);">Topic: Counting Principle & Probability</p>
+            <button class="btn btn-large" onclick="startGame()">START GAME</button>
+        </div>
+
+        <!-- STORY SCREEN -->
+        <div id="story-screen" class="screen">
+            <h1 id="story-title">Level Intro</h1>
+            <div class="enemy-sprite" id="story-sprite">👩‍🏫</div>
+            <div class="dialogue-box" id="story-text"></div>
+            <button class="btn btn-large" onclick="startBattle()">LABAN!</button>
+        </div>
+
+        <!-- BATTLE SCREEN -->
+        <div id="battle-screen" class="screen">
+            <div class="stats-bar">
+                <span id="stat-level">Lvl: 1</span>
+                <span id="stat-hp">HP: ❤️❤️❤️❤️❤️</span>
+                <span id="stat-score">Score: 0</span>
+            </div>
+            
+            <div class="main-panel" id="battle-panel">
+                <div class="enemy-sprite" id="enemy-sprite">👾</div>
+                <div class="dialogue-box" id="question-text">Loading question...</div>
+                
+                <div class="choices-grid" id="choices-container">
+                    <!-- Buttons injected via JS -->
+                </div>
+
+                <!-- Explanation Modal -->
+                <div id="feedback-modal" class="modal">
+                    <div class="modal-content">
+                        <div class="modal-title" id="feedback-title">Tama/Mali</div>
+                        <div class="modal-desc" id="feedback-desc">Explanation here...</div>
+                        <button class="btn btn-large" onclick="nextLevel()">CONTINUE</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- GAME OVER SCREEN -->
+        <div id="gameover-screen" class="screen">
+            <h1 style="color:var(--danger);">GAME OVER!</h1>
+            <div class="enemy-sprite">💀</div>
+            <p>Awit, lods! Na-detention ka dahil naubusan ka ng HP. Aral pa more ng Math 8!</p>
+            <p id="final-score" style="color:var(--accent); font-size:16px;"></p>
+            <button class="btn btn-large" onclick="resetGame()">TRY AGAIN</button>
+        </div>
+
+        <!-- VICTORY SCREEN -->
+        <div id="victory-screen" class="screen">
+            <h1 style="color:var(--primary);">UWIAN NA!</h1>
+            <div class="enemy-sprite">🎉</div>
+            <p>Sheesh! Big brain energy! Tinalo mo ang Final Boss at ligtas na ang buong Grade 8!</p>
+            <p id="victory-score" style="color:var(--accent); font-size:16px;"></p>
+            <button class="btn btn-large" onclick="startEndless()">ENDLESS MODE</button>
+        </div>
+
+    </div>
+
+    <script>
+        // --- GAME STATE ---
+        let state = {
+            level: 1,
+            hp: 5,
+            score: 0,
+            maxLevel: 30,
+            isEndless: false,
+            currentQ: null
+        };
+
+        // --- MATH UTILS ---
+        function gcd(a, b) { return b ? gcd(b, a % b) : a; }
+        
+        function reduceFraction(num, den) {
+            if (num === 0) return "0";
+            if (num === den) return "1";
+            let g = gcd(num, den);
+            return `${num/g}/${den/g}`;
+        }
+
+        function shuffle(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        // --- ENEMY DATA ---
+        const enemies = [
+            { sprite: "⏰", name: "Alarma ng Orasan" },
+            { sprite: "🛺", name: "Tricycle Driver" },
+            { sprite: "💂", name: "Guard sa Gate" },
+            { sprite: "🍱", name: "Aling Marites (Canteen)" },
+            { sprite: "🤓", name: "Pabibong Classmate" },
+            { sprite: "🎪", name: "Perya Master" },
+            { sprite: "👦", name: "Kulas (Hari ng Teks)" },
+            { sprite: "👩‍🔬", name: "Science Teacher" },
+            { sprite: "🧟‍♂️", name: "SIR TERROR (Boss)" }
+        ];
+
+        // --- QUESTION GENERATORS ---
+
+        // 1. Fundamental Counting Principle
+        function genFCP() {
+            const types = [
+                () => { // Combo Meals
+                    let a = Math.floor(Math.random() * 4) + 2;
+                    let b = Math.floor(Math.random() * 3) + 2;
+                    let c = Math.floor(Math.random() * 3) + 2;
+                    let ans = a * b * c;
+                    return {
+                        q: `Nasa canteen ka. May ${a} klase ng ulam, ${b} klase ng kanin, at ${c} inumin. Ilang 'combo meals' ang pwede mong bilhin?`,
+                        a: ans.toString(),
+                        exp: `FCP Rule: I-multiply lang lahat ng choices! (${a} x ${b} x ${c} = ${ans})`
+                    };
+                },
+                () => { // OOTD
+                    let a = Math.floor(Math.random() * 5) + 3;
+                    let b = Math.floor(Math.random() * 4) + 2;
+                    let ans = a * b;
+                    return {
+                        q: `Foundation Day! May ${a} kang t-shirt at ${b} na pantalon. Ilang OOTD combinations meron ka?`,
+                        a: ans.toString(),
+                        exp: `FCP Rule: I-multiply ang options! (${a} shirts x ${b} pants = ${ans})`
+                    };
+                },
+                () => { // Passwords
+                    let a = Math.floor(Math.random() * 3) + 2; // 2 or 3 digits
+                    let ans = Math.pow(10, a);
+                    return {
+                        q: `Nakalimutan ni crush ang ${a}-digit passcode niya sa cellphone (0-9). Ilan lahat ang posibleng combinations nito?`,
+                        a: ans.toString(),
+                        exp: `FCP Rule: Bawat digit may 10 options (0-9). Kaya 10 x 10... ng ${a} beses = ${ans}.`
+                    };
+                }
+            ];
+            return types[Math.floor(Math.random() * types.length)]();
+        }
+
+        // 2. Theoretical Probability
+        function genTheo() {
+            const types = [
+                () => { // Marbles
+                    let r = Math.floor(Math.random() * 6) + 2;
+                    let b = Math.floor(Math.random() * 6) + 2;
+                    let total = r + b;
+                    let ans = reduceFraction(r, total);
+                    return {
+                        q: `May bag na naglalaman ng ${r} na RED marbles at ${b} na BLUE marbles. Ano ang theoretical probability na makabunot ka ng RED?`,
+                        a: ans,
+                        exp: `Probability = Favorable / Total. RED = ${r}, Total = ${total}. Naging ${r}/${total}, lowest term is ${ans}.`
+                    };
+                },
+                () => { // Dice
+                    let isEven = Math.random() > 0.5;
+                    return {
+                        q: `Pag nag-roll ka ng isang fair 6-sided dice 🎲, ano ang probability na lumabas ang ${isEven ? 'EVEN' : 'ODD'} number?`,
+                        a: "1/2",
+                        exp: `May 3 even (2,4,6) at 3 odd (1,3,5) sa isang dice. Probability = 3/6, kapag nai-lowest term ay 1/2.`
+                    };
+                },
+                () => { // Word Letters
+                    let word = "MATHEMATICS";
+                    let letter = "M";
+                    return {
+                        q: `Sa salitang "MATHEMATICS", kung pipili ka ng isang letra ng nakapikit, ano ang probability na makuha mo ang letrang "M"?`,
+                        a: "2/11",
+                        exp: `Total letters = 11. May dalawang "M" sa MATHEMATICS. Kaya 2/11.`
+                    };
+                },
+                () => { // Deck of Cards
+                    let suits = ["Hearts ♥️", "Diamonds ♦️", "Spades ♠️", "Clubs ♣️"];
+                    let suit = suits[Math.floor(Math.random()*suits.length)];
+                    return {
+                        q: `Sa isang standard deck of 52 cards, ano ang probability na makabunot ka ng ${suit}?`,
+                        a: "1/4",
+                        exp: `May 13 cards bawat suit (Hearts, Diamonds, etc.) sa 52 cards. 13/52, in lowest term ay 1/4.`
+                    };
+                }
+            ];
+            return types[Math.floor(Math.random() * types.length)]();
+        }
+
+        // 3. Experimental Probability
+        function genExp() {
+            const types = [
+                () => { // Coin Toss Experiment
+                    let tosses = (Math.floor(Math.random() * 4) + 2) * 10; // 20-50
+                    let heads = Math.floor(tosses / 2) + Math.floor(Math.random() * 6) - 3; 
+                    let ans = reduceFraction(heads, tosses);
+                    return {
+                        q: `Nag-toss ng coin si Kulas nang ${tosses} times sa harap mo. Lumabas ang HEADS nang ${heads} times. Ano ang EXPERIMENTAL probability ng HEADS batay sa ginawa niya?`,
+                        a: ans,
+                        exp: `Experimental Prob = (Times nangyari) / (Total Trials). ${heads} / ${tosses}. In lowest term: ${ans}.`
+                    };
+                },
+                () => { // Defective items
+                    let total = (Math.floor(Math.random() * 5) + 5) * 10; // 50-90
+                    let defect = Math.floor(Math.random() * 5) + 2; 
+                    let ans = reduceFraction(defect, total);
+                    return {
+                        q: `Sa ${total} na pirasong ballpen na binenta sa canteen, ${defect} dito ay sira. Ano ang experimental probability na makabili ka ng sirang ballpen?`,
+                        a: ans,
+                        exp: `Experimental Prob = Sirang ballpen / Total na binenta = ${defect}/${total}. In lowest term: ${ans}.`
+                    };
+                },
+                () => { // Free throws
+                    let shots = Math.floor(Math.random() * 10) + 10; // 10-19
+                    let made = Math.floor(shots * 0.7); 
+                    let ans = reduceFraction(made, shots);
+                    return {
+                        q: `Sa P.E. class, tumira ng bola si Junjun. Naka-shoot siya ng ${made} out of ${shots} shots. Ano ang experimental probability ng pagiging successful ng tira niya?`,
+                        a: ans,
+                        exp: `Experimental Prob = (Shots made) / (Total shots). Sagot ay ${ans}.`
+                    };
+                }
+            ];
+            return types[Math.floor(Math.random() * types.length)]();
+        }
+
+        // --- DISTRACTOR GENERATORS ---
+        function genChoices(correct, type) {
+            let choices = new Set();
+            choices.add(correct);
+            
+            if (type === 'fcp') {
+                let num = parseInt(correct);
+                while(choices.size < 4) {
+                    let r = Math.random();
+                    let fake;
+                    if (r < 0.33) fake = num + Math.floor(Math.random()*5) + 1;
+                    else if (r < 0.66) fake = num - Math.floor(Math.random()*5) - 1;
+                    else fake = num + 10;
+                    if (fake > 0 && fake !== num) choices.add(fake.toString());
+                }
+            } else {
+                // Fractions
+                let parts = correct.split('/');
+                if(parts.length === 1) { // Like "0" or "1"
+                    choices.add("1/2"); choices.add("1/3"); choices.add("1/4");
+                } else {
+                    let cNum = parseInt(parts[0]);
+                    let cDen = parseInt(parts[1]);
+                    const dens = [2, 3, 4, 5, 6, 8, 10, 11, 12, 13, 52];
+                    while(choices.size < 4) {
+                        let fDen = dens[Math.floor(Math.random() * dens.length)];
+                        let fNum = Math.floor(Math.random() * fDen) + 1;
+                        if(fNum === fDen) continue;
+                        let fake = reduceFraction(fNum, fDen);
+                        if(fake !== correct && fake !== "1" && fake !== "0") choices.add(fake);
+                    }
+                }
+            }
+            return shuffle(Array.from(choices));
+        }
+
+
+        // --- UI FUNCTIONS ---
+        function showScreen(id) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+        }
+
+        function updateStats() {
+            document.getElementById('stat-level').innerText = `Lvl: ${state.level}`;
+            document.getElementById('stat-hp').innerText = `HP: ${'❤️'.repeat(state.hp)}`;
+            document.getElementById('stat-score').innerText = `Score: ${state.score}`;
+        }
+
+        // --- GAME LOGIC ---
+
+        function startGame() {
+            state.level = 1;
+            state.hp = 5;
+            state.score = 0;
+            state.isEndless = false;
+            triggerLevelIntro();
+        }
+
+        function resetGame() {
+            startGame();
+        }
+
+        function startEndless() {
+            state.isEndless = true;
+            state.hp = 5;
+            triggerLevelIntro();
+        }
+
+        function triggerLevelIntro() {
+            if (!state.isEndless && state.level > state.maxLevel) {
+                document.getElementById('victory-score').innerText = `Final Score: ${state.score}`;
+                showScreen('victory-screen');
+                return;
+            }
+
+            let phase, text, enemy;
+            
+            // Story progression logic
+            if (state.level <= 10) {
+                phase = "UMAGA: Counting Principle";
+                text = "Papunta ka palang sa school, dami na agad choices! Gamitin ang Fundamental Counting Principle (FCP) para malusutan ito.";
+                enemy = enemies[Math.floor(Math.random() * 4)];
+            } else if (state.level <= 20) {
+                phase = "RECESS: Theoretical Probability";
+                text = "Recess time! Puro games at pusta sa peryahan ang inaatupag ng mga kaklase mo. Ano ang 'Theoretical Probability' ng mga laro nila?";
+                enemy = enemies[Math.floor(Math.random() * 3) + 3];
+            } else if (state.level <= 29) {
+                phase = "TANGHALI: Experimental Prob.";
+                text = "P.E. at Science Class na! Nag-eeksperimento sila. Ano ang 'Experimental Probability' base sa mismong result ng gawa nila?";
+                enemy = enemies[Math.floor(Math.random() * 3) + 5];
+            } else if (state.level === 30 && !state.isEndless) {
+                phase = "FINAL BOSS: SIR TERROR";
+                text = "AWIT! Hinarang ka ni Sir Terror sa gate! 'Sagutin mo 'to bago ka umuwi!' sigaw niya. Mixed questions na 'to lods, galingan mo!";
+                enemy = enemies[8]; // Boss
+            } else {
+                phase = "ENDLESS SURVIVAL";
+                text = "Overtime sa Math! Hanggang saan aabot ang Brain Cells mo?";
+                enemy = enemies[Math.floor(Math.random() * enemies.length)];
+            }
+
+            document.getElementById('story-title').innerText = `Lvl ${state.level}: ${phase}`;
+            document.getElementById('story-text').innerText = text;
+            document.getElementById('story-sprite').innerText = enemy.sprite;
+            
+            state.currentEnemy = enemy;
+            showScreen('story-screen');
+        }
+
+        function startBattle() {
+            showScreen('battle-screen');
+            updateStats();
+            document.getElementById('enemy-sprite').innerText = state.currentEnemy.sprite;
+            document.getElementById('feedback-modal').style.display = 'none';
+            generateLevelQuestion();
+        }
+
+        function generateLevelQuestion() {
+            let qType;
+            if (state.isEndless || state.level === 30) {
+                // Random mix
+                let r = Math.random();
+                if(r < 0.33) qType = 'fcp';
+                else if(r < 0.66) qType = 'theo';
+                else qType = 'exp';
+            } else {
+                if (state.level <= 10) qType = 'fcp';
+                else if (state.level <= 20) qType = 'theo';
+                else qType = 'exp';
+            }
+
+            let qData;
+            if (qType === 'fcp') qData = genFCP();
+            else if (qType === 'theo') qData = genTheo();
+            else qData = genExp();
+
+            state.currentQ = qData;
+            document.getElementById('question-text').innerText = `"${state.currentEnemy.name} attacks!"\n\n${qData.q}`;
+
+            let choices = genChoices(qData.a, qType);
+            let container = document.getElementById('choices-container');
+            container.innerHTML = '';
+
+            choices.forEach(c => {
+                let btn = document.createElement('button');
+                btn.className = 'btn';
+                btn.innerText = c;
+                btn.onclick = () => handleAnswer(c);
+                container.appendChild(btn);
+            });
+        }
+
+        function handleAnswer(selected) {
+            let isCorrect = (selected === state.currentQ.a);
+            let panel = document.getElementById('battle-panel');
+            let sprite = document.getElementById('enemy-sprite');
+
+            // Prevent double clicking
+            document.querySelectorAll('#choices-container .btn').forEach(b => b.disabled = true);
+
+            if (isCorrect) {
+                // Correct
+                state.score += 100;
+                panel.classList.add('flash-green');
+                sprite.classList.add('shake');
+                playSound('correct');
+                setTimeout(() => panel.classList.remove('flash-green'), 500);
+                setTimeout(() => sprite.classList.remove('shake'), 300);
+                
+                showFeedback("SHEESH! TAMA! 🎉", state.currentQ.exp, "#4caf50");
+            } else {
+                // Wrong
+                state.hp -= 1;
+                panel.classList.add('flash-red');
+                playSound('wrong');
+                setTimeout(() => panel.classList.remove('flash-red'), 500);
+                
+                showFeedback("AWIT LODS! MALI 💀", `Ang tamang sagot ay ${state.currentQ.a}.\n\n${state.currentQ.exp}`, "#f44336");
+            }
+            updateStats();
+        }
+
+        function showFeedback(title, desc, color) {
+            setTimeout(() => {
+                document.getElementById('feedback-title').innerText = title;
+                document.getElementById('feedback-title').style.color = color;
+                document.getElementById('feedback-desc').innerText = desc;
+                document.getElementById('feedback-modal').style.display = 'flex';
+            }, 600); // Wait a bit for flash animation
+        }
+
+        function nextLevel() {
+            if (state.hp <= 0) {
+                document.getElementById('final-score').innerText = `Final Score: ${state.score}`;
+                showScreen('gameover-screen');
+            } else {
+                state.level++;
+                triggerLevelIntro();
+            }
+        }
+
+        // --- AUDIO ILLUSION ---
+        // Using Web Audio API for simple retro bleeps
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        
+        function playSound(type) {
+            if(audioCtx.state === 'suspended') audioCtx.resume();
+            
+            const osc = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            osc.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            
+            if (type === 'correct') {
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(440, audioCtx.currentTime); // A4
+                osc.frequency.exponentialRampToValueAtTime(880, audioCtx.currentTime + 0.1); // A5
+                gainNode.gain.setValueAtTime(0.1, audioCtx.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.1);
+            } else {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(300, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(100, audioCtx.currentTime + 0.2);
+                gainNode.gain.setValueAtTime(0.1, audioCtx.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.2);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.2);
+            }
+        }
+
+    </script>
+</body>
+</html>
